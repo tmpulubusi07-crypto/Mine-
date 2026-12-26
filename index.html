@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f3f1ed" />
+  <title>Atelier 3D // Modern Life &amp; Style</title>
+
+  <style>
+    :root {
+      --bg: #f3f1ed;
+      --panel: rgba(255, 255, 255, 0.92);
+      --ink: #1f1f24;
+      --muted: #6b6b76;
+      --border: #e5e2dc;
+      --soft: #efede8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 14px;
+    }
+
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 880px) {
+      .app { grid-template-columns: 1.35fr 0.85fr; align-items: start; }
+    }
+
+    .header {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .header h1 { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.03em; }
+    .header p { font-size: 0.82rem; color: var(--muted); }
+
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--ink);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    .stage-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 10px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.07);
+    }
+
+    #viewport {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      background: #dedad2;
+      touch-action: none;
+      cursor: grab;
+    }
+    #viewport:active { cursor: grabbing; }
+
+    .stage-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 6px 2px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .controls-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 15px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.07);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      background: var(--soft);
+      padding: 4px;
+      border-radius: 13px;
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.83rem;
+      padding: 8px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .tab.active { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+
+    .panel { display: none; flex-direction: column; gap: 12px; }
+    .panel.active { display: flex; }
+
+    .label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 5px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: #faf9f7;
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .chip.selected { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(0,0,0,0.1);
+      cursor: pointer;
+    }
+    .swatch.selected { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+
+    .err {
+      position: fixed;
+      inset: 16px;
+      background: #1f1f24;
+      color: #fff;
+      padding: 20px;
+      border-radius: 16px;
+      display: none;
+      z-index: 99;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div>
+        <h1>Atelier 3D</h1>
+        <p>Drag to orbit 3D apartment • Pinch/scroll to zoom</p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="resetCamBtn" type="button">Reset Cam</button>
+        <button class="btn" id="randomBtn" type="button">Randomize</button>
+        <button class="btn primary" id="saveBtn" type="button">Save</button>
+      </div>
+    </header>
+
+    <section class="stage-card">
+      <div id="viewport"></div>
+      <div class="stage-footer">
+        <span id="modeCaption">3D Living Room • Morning</span>
+        <span id="saveStatus">Ready</span>
+      </div>
+    </section>
+
+    <section class="controls-card">
+      <div class="tabs">
+        <button class="tab active" data-tab="style" type="button">Clothes</button>
+        <button class="tab" data-tab="look" type="button">Character</button>
+        <button class="tab" data-tab="house" type="button">House</button>
+      </div>
+
+      <div class="panel active" id="tab-style">
+        <div><div class="label">Top</div><div class="chips" id="topStyle"></div></div>
+        <div><div class="label">Top Color</div><div class="swatches" id="topColor"></div></div>
+        <div><div class="label">Bottom</div><div class="chips" id="bottomStyle"></div></div>
+        <div><div class="label">Bottom Color</div><div class="swatches" id="bottomColor"></div></div>
+        <div><div class="label">Accessory</div><div class="chips" id="accessoryStyle"></div></div>
+      </div>
+
+      <div class="panel" id="tab-look">
+        <div><div class="label">Skin Tone</div><div class="swatches" id="skinTone"></div></div>
+        <div><div class="label">Hairstyle</div><div class="chips" id="hairStyle"></div></div>
+        <div><div class="label">Hair Color</div><div class="swatches" id="hairColor"></div></div>
+        <div><div class="label">Expression</div><div class="chips" id="expression"></div></div>
+      </div>
+
+      <div class="panel" id="tab-house">
+        <div><div class="label">Wall Color</div><div class="swatches" id="wallColor"></div></div>
+        <div><div class="label">Floor</div><div class="chips" id="floorStyle"></div></div>
+        <div><div class="label">Lighting</div><div class="chips" id="timeOfDay"></div></div>
+        <div><div class="label">Rug Color</div><div class="swatches" id="rugColor"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="err" id="errBox"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const errBox = document.getElementById("errBox");
+    window.addEventListener("error", (e) => {
+      errBox.style.display = "block";
+      errBox.textContent = "3D load error: " + e.message;
+    });
+
+    const OPTIONS = {
+      topStyle: ["Blazer", "Cropped Tee", "Knit Sweater", "Hoodie"],
+      topColor: ["#ffffff", "#1f2937", "#d6c5b3", "#e09f96", "#8ea493", "#7c98b3", "#c9b3d6"],
+      bottomStyle: ["Wide Trousers", "Pleated Skirt", "High-Waist Jeans", "Tailored Shorts"],
+      bottomColor: ["#2d3748", "#1f1f24", "#c7b8a1", "#6b8eb3", "#e7dfd5", "#8f6d63"],
+      accessoryStyle: ["None", "Glasses", "Tote Bag", "Coffee Cup", "Headphones"],
+      skinTone: ["#f7d7c4", "#ebc1a4", "#d69e7a", "#b87c56", "#8d583a", "#5f3924"],
+      hairStyle: ["Long Waves", "Sleek Bob", "High Bun", "Soft Afro"],
+      hairColor: ["#1b1614", "#3d261a", "#6e472b", "#b88a55", "#9c4a3b", "#d9c2a3"],
+      expression: ["Smile", "Soft Wink", "Chic Neutral"],
+      wallColor: ["#f2ede4", "#e6ebe5", "#e8e3ea", "#dde5ec", "#ede2da", "#2a2e35"],
+      floorStyle: ["Light Oak", "Walnut", "Concrete"],
+      timeOfDay: ["Morning", "Golden Hour", "Night"],
+      rugColor: ["#e6ddd1", "#cfd8d3", "#e2cfd4", "#d6dbe3", "#3f434a"]
+    };
+
+    const STORAGE_KEY = "atelier_3d_state_v1";
+    const defaults = {
+      topStyle: "Blazer",
+      topColor: "#d6c5b3",
+      bottomStyle: "Wide Trousers",
+      bottomColor: "#1f1f24",
+      accessoryStyle: "Coffee Cup",
+      skinTone: "#b87c56",
+      hairStyle: "Long Waves",
+      hairColor: "#1b1614",
+      expression: "Smile",
+      wallColor: "#f2ede4",
+      floorStyle: "Light Oak",
+      timeOfDay: "Morning",
+      rugColor: "#e6ddd1"
+    };
+
+    let state = Object.assign({}, defaults, JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
+
+    // Three.js Setup
+    const container = document.getElementById("viewport");
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+    const DEFAULT_CAM = new THREE.Vector3(0, 2.35, 6.2);
+    camera.position.copy(DEFAULT_CAM);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.35, 0);
+    controls.enableDamping = true;
+    controls.minDistance = 2.6;
+    controls.maxDistance = 10.5;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.update();
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x8b7e74, 1.15);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.7);
+    dirLight.position.set(4.5, 6.5, 4);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    scene.add(dirLight);
+
+    const roomGroup = new THREE.Group();
+    const charGroup = new THREE.Group();
+    scene.add(roomGroup);
+    scene.add(charGroup);
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const obj = g.children[0];
+        g.remove(obj);
+      }
+    }
+
+    function buildRoom() {
+      clearGroup(roomGroup);
+
+      const lighting = {
+        "Morning": { bg: 0xdbeaf5, sun: 0xfff8eb, intensity: 1.7, hemi: 1.2 },
+        "Golden Hour": { bg: 0xf7cfa4, sun: 0xff9f5a, intensity: 2.1, hemi: 0.95 },
+        "Night": { bg: 0x162038, sun: 0x7da2ff, intensity: 0.7, hemi: 0.55 }
+      }[state.timeOfDay];
+
+      scene.background = new THREE.Color(lighting.bg);
+      dirLight.color.setHex(lighting.sun);
+      dirLight.intensity = lighting.intensity;
+      hemiLight.intensity = lighting.hemi;
+
+      const floorColor = { "Light Oak": 0xd9c2a3, "Walnut": 0x7a5a42, "Concrete": 0xb8bcc2 }[state.floorStyle];
+
+      // Floor
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(9.6, 0.25, 7.6),
+        new THREE.MeshStandardMaterial({ color: floorColor, roughness: 0.75 })
+      );
+      floor.position.set(0, -0.125, 0);
+      floor.receiveShadow = true;
+      roomGroup.add(floor);
+
+      // Back & Left Walls
+      const wallMat = new THREE.MeshStandardMaterial({ color: state.wallColor, roughness: 0.9 });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.4, 0.22), wallMat);
+      backWall.position.set(0, 2.08, -3.7);
+      backWall.receiveShadow = true;
+      roomGroup.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.4, 7.6), wallMat);
+      leftWall.position.set(-4.7, 2.08, 0);
+      leftWall.receiveShadow = true;
+      roomGroup.add(leftWall);
+
+      // Modern Rug
+      const rug = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.35, 2.45, 0.04, 48),
+        new THREE.MeshStandardMaterial({ color: state.rugColor, roughness: 0.95 })
+      );
+      rug.position.set(0, 0.02, 0.25);
+      rug.receiveShadow = true;
+      roomGroup.add(rug);
+
+      // Framed Wall Art
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.9, 0.08), new THREE.MeshStandardMaterial({ color: 0x1f1f24 }));
+      frame.position.set(-2.2, 2.35, -3.55);
+      roomGroup.add(frame);
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.7), new THREE.MeshStandardMaterial({ color: 0xd9b8a3 }));
+      art.position.set(-2.2, 2.35, -3.5);
+      roomGroup.add(art);
+
+      // Window Frame + Glow Pane
+      const winGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.1, 2.2),
+        new THREE.MeshBasicMaterial({ color: state.timeOfDay === "Night" ? 0x263b6b : 0xfff5dc })
+      );
+      winGlow.position.set(2.2, 2.35, -3.56);
+      roomGroup.add(winGlow);
+
+      // Sofa (left-back)
+      const sofaMat = new THREE.MeshStandardMaterial({ color: 0xe3dcd2, roughness: 0.88 });
+      const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.45, 0.95), sofaMat);
+      sofaBase.position.set(-2.5, 0.28, -1.55);
+      sofaBase.castShadow = true;
+      sofaBase.receiveShadow = true;
+      roomGroup.add(sofaBase);
+
+      const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.65, 0.28), sofaMat);
+      sofaBack.position.set(-2.5, 0.78, -1.9);
+      sofaBack.castShadow = true;
+      roomGroup.add(sofaBack);
+
+      // Coffee Table
+      const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.85), new THREE.MeshStandardMaterial({ color: 0x5c4332, roughness: 0.5 }));
+      tableTop.position.set(-1.35, 0.46, 0.85);
+      tableTop.castShadow = true;
+      roomGroup.add(tableTop);
+
+      // Potted Plant
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.55, 24), new THREE.MeshStandardMaterial({ color: 0xf5f2eb }));
+      pot.position.set(3.4, 0.28, -2.3);
+      pot.castShadow = true;
+      roomGroup.add(pot);
+
+      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58, 1), new THREE.MeshStandardMaterial({ color: 0x567d5c, roughness: 0.8 }));
+      foliage.position.set(3.4, 0.92, -2.3);
+      foliage.castShadow = true;
+      roomGroup.add(foliage);
+
+      // Arc Floor Lamp
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 12), new THREE.MeshStandardMaterial({ color: 0x222227, metalness: 0.6, roughness: 0.3 }));
+      pole.position.set(-3.9, 1.25, -2.8);
+      roomGroup.add(pole);
+
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.38, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xfff8e7, side: THREE.DoubleSide }));
+      shade.position.set(-3.65, 2.45, -2.8);
+      shade.rotation.z = 0.45;
+      roomGroup.add(shade);
+
+      document.getElementById("modeCaption").textContent = `3D Living Room • ${state.timeOfDay}`;
+    }
+
+    function buildCharacter() {
+      clearGroup(charGroup);
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: state.skinTone, roughness: 0.65 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: state.hairColor, roughness: 0.6 });
+      const topMat = new THREE.MeshStandardMaterial({ color: state.topColor, roughness: 0.72 });
+      const bottomMat = new THREE.MeshStandardMaterial({ color: state.bottomColor, roughness: 0.78 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1c1c21, roughness: 0.45 });
+
+      // Shoes
+      [-0.2, 0.2].forEach((x) => {
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.42), shoeMat);
+        shoe.position.set(x, 0.11, 0.08);
+        shoe.castShadow = true;
+        charGroup.add(shoe);
+      });
+
+      // Bottoms
+      if (state.bottomStyle === "Pleated Skirt") {
+        [-0.19, 0.19].forEach((x) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.78, 16), skinMat);
+          leg.position.set(x, 0.52, 0);
+          leg.castShadow = true;
+          charGroup.add(leg);
+        });
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.54, 0.58, 24), bottomMat);
+        skirt.position.set(0, 1.05, 0);
+        skirt.castShadow = true;
+        charGroup.add(skirt);
+      } else {
+        const legRadius = state.bottomStyle === "Wide Trousers" ? 0.17 : 0.13;
+        const legHeight = state.bottomStyle === "Tailored Shorts" ? 0.42 : 0.92;
+        [-0.2, 0.2].forEach((x) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(legRadius, legRadius * 1.08, legHeight, 16), bottomMat);
+          leg.position.set(x, 0.18 + legHeight / 2, 0);
+          leg.castShadow = true;
+          charGroup.add(leg);
+        });
+        if (state.bottomStyle === "Tailored Shorts") {
+          [-0.2, 0.2].forEach((x) => {
+            const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.46, 14), skinMat);
+            calf.position.set(x, 0.4, 0);
+            charGroup.add(calf);
+          });
+        }
+      }
+
+      // Torso / Top
+      const torsoH = state.topStyle === "Cropped Tee" ? 0.56 : 0.72;
+      const torsoW = state.topStyle === "Blazer" ? 0.74 : 0.66;
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, torsoH, 0.38), topMat);
+      torso.position.set(0, 1.38 + (torsoH - 0.72) * 0.35, 0);
+      torso.castShadow = true;
+      charGroup.add(torso);
+
+      // Arms
+      [-1, 1].forEach((side) => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.68, 14), state.topStyle === "Cropped Tee" ? skinMat : topMat);
+        arm.position.set(side * (torsoW / 2 + 0.09), 1.36, 0);
+        arm.rotation.z = side * 0.1;
+        arm.castShadow = true;
+        charGroup.add(arm);
+      });
+
+      // Neck & Head
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.2, 16), skinMat);
+      neck.position.set(0, 1.82, 0);
+      charGroup.add(neck);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 28, 24), skinMat);
+      head.scale.set(0.95, 1.12, 0.96);
+      head.position.set(0, 2.18, 0);
+      head.castShadow = true;
+      charGroup.add(head);
+
+      // Eyes
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1b181c });
+      const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), eyeMat);
+      leftEye.position.set(-0.11, 2.2, 0.29);
+      charGroup.add(leftEye);
+
+      if (state.expression === "Soft Wink") {
+        const wink = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.022, 0.02), eyeMat);
+        wink.position.set(0.11, 2.2, 0.29);
+        charGroup.add(wink);
+      } else {
+        const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), eyeMat);
+        rightEye.position.set(0.11, 2.2, 0.29);
+        charGroup.add(rightEye);
+      }
+
+      // Hair
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.345, 24, 20), hairMat);
+      cap.scale.set(1.02, 1.08, 1.04);
+      cap.position.set(0, 2.23, -0.02);
+      cap.castShadow = true;
+      charGroup.add(cap);
+
+      if (state.hairStyle === "Long Waves") {
+        const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.95, 0.26), hairMat);
+        backHair.position.set(0, 1.78, -0.18);
+        backHair.castShadow = true;
+        charGroup.add(backHair);
+      } else if (state.hairStyle === "Sleek Bob") {
+        const bob = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.46, 20), hairMat);
+        bob.position.set(0, 2.02, -0.04);
+        charGroup.add(bob);
+      } else if (state.hairStyle === "High Bun") {
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.19, 18, 18), hairMat);
+        bun.position.set(0, 2.64, -0.08);
+        charGroup.add(bun);
+      } else if (state.hairStyle === "Soft Afro") {
+        const afro = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 24), hairMat);
+        afro.position.set(0, 2.26, -0.04);
+        afro.castShadow = true;
+        charGroup.add(afro);
+      }
+
+      // Accessories
+      if (state.accessoryStyle === "Glasses") {
+        const gMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.5, roughness: 0.3 });
+        [-0.11, 0.11].forEach((x) => {
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.014, 10, 24), gMat);
+          rim.position.set(x, 2.2, 0.31);
+          charGroup.add(rim);
+        });
+      } else if (state.accessoryStyle === "Coffee Cup") {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.065, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        cup.position.set(0.46, 1.15, 0.22);
+        cup.castShadow = true;
+        charGroup.add(cup);
+      } else if (state.accessoryStyle === "Tote Bag") {
+        const tote = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.14), new THREE.MeshStandardMaterial({ color: 0xd8c7b2 }));
+        tote.position.set(-0.52, 1.05, 0.04);
+        tote.castShadow = true;
+        charGroup.add(tote);
+      } else if (state.accessoryStyle === "Headphones") {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.032, 10, 28, Math.PI), new THREE.MeshStandardMaterial({ color: 0x27272a }));
+        band.position.set(0, 2.22, 0);
+        charGroup.add(band);
+      }
+    }
+
+    // UI Binding
+    function renderControls() {
+      const bindChips = (id, key) => {
+        const el = document.getElementById(id);
+        el.innerHTML = "";
+        OPTIONS[key].forEach((val) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = `chip ${state[key] === val ? "selected" : ""}`;
+          b.textContent = val;
+          b.onclick = () => { state[key] = val; updateAll(); };
+          el.appendChild(b);
+        });
+      };
+      const bindSwatches = (id, key) => {
+        const el = document.getElementById(id);
+        el.innerHTML = "";
+        OPTIONS[key].forEach((val) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = `swatch ${state[key] === val ? "selected" : ""}`;
+          b.style.background = val;
+          b.onclick = () => { state[key] = val; updateAll(); };
+          el.appendChild(b);
+        });
+      };
+
+      bindChips("topStyle", "topStyle");
+      bindSwatches("topColor", "topColor");
+      bindChips("bottomStyle", "bottomStyle");
+      bindSwatches("bottomColor", "bottomColor");
+      bindChips("accessoryStyle", "accessoryStyle");
+      bindSwatches("skinTone", "skinTone");
+      bindChips("hairStyle", "hairStyle");
+      bindSwatches("hairColor", "hairColor");
+      bindChips("expression", "expression");
+      bindSwatches("wallColor", "wallColor");
+      bindChips("floorStyle", "floorStyle");
+      bindChips("timeOfDay", "timeOfDay");
+      bindSwatches("rugColor", "rugColor");
+    }
+
+    function updateAll() {
+      renderControls();
+      buildRoom();
+      buildCharacter();
+      document.getElementById("saveStatus").textContent = "Unsaved edits";
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    document.getElementById("resetCamBtn").onclick = () => {
+      camera.position.copy(DEFAULT_CAM);
+      controls.target.set(0, 1.35, 0);
+      controls.update();
+    };
+
+    document.getElementById("randomBtn").onclick = () => {
+      Object.keys(OPTIONS).forEach((k) => {
+        const arr = OPTIONS[k];
+        state[k] = arr[Math.floor(Math.random() * arr.length)];
+      });
+      updateAll();
+    };
+
+    document.getElementById("saveBtn").onclick = () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      document.getElementById("saveStatus").textContent = "Saved ✓";
+    };
+
+    window.addEventListener("resize", () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    updateAll();
+    document.getElementById("saveStatus").textContent = "Loaded";
+
+    function animate() {
+      requestAnimationFrame(animate);
+      charGroup.position.y = Math.sin(performance.now() * 0.002) * 0.015;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
